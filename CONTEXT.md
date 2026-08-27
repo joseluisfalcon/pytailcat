@@ -1,19 +1,20 @@
 # Contexto del Proyecto: `pytailcat`
 
-Este documento contiene la memoria técnica, el historial de decisiones, la arquitectura implementada y la hoja de ruta del proyecto `pytailcat` para garantizar la continuidad del desarrollo entre sesiones y agentes.
+Este documento contiene la memoria técnica completa, el historial de decisiones, la arquitectura implementada, los comandos para configurar el entorno en un equipo nuevo y la hoja de ruta del proyecto `pytailcat` para garantizar la continuidad fluida del desarrollo entre sesiones y máquinas.
 
 ---
 
-## 1. Identificadores de Sesión y Trazabilidad
+## 1. Identificadores de Sesión y Repositorio
 
 - **ID de Conversación en Antigravity IDE**: `6f454946-8d3f-4e1b-83c7-9b34ef217830`
+- **Repositorio Oficial en GitHub**: [https://github.com/joseluisfalcon/pytailcat](https://github.com/joseluisfalcon/pytailcat)
 - **Ruta de artefactos y memoria del agente**:
   `/home/falcon/.gemini/antigravity-ide/brain/6f454946-8d3f-4e1b-83c7-9b34ef217830/`
 - **Documentos generados en la sesión**:
   - `informe_viabilidad_tailcat.md`: Estudio detallado de viabilidad técnica y análisis de dependencias de Go.
   - `implementation_plan.md`: Plan de implementación aprobado por el usuario.
   - `walkthrough.md`: Resumen exhaustivo de la implementación y pruebas de verificación.
-- **Ruta del Proyecto**: `/home/falcon/git/pytailcat`
+- **Ruta local original**: `/home/falcon/git/pytailcat`
 
 ---
 
@@ -35,20 +36,16 @@ pip install pytailcat
 
 ## 3. Estado Actual de la Implementación (Fase 1 Completada)
 
-### Entorno y Herramientas:
-- **Gestor**: `uv` (v0.11.3).
-- **Virtualenv**: `.venv/` en la raíz del proyecto (Python 3.11).
-- **Activación rápida**: Symlink `activate -> .venv/bin/activate`.
-
-### Estructura de Archivos:
-- [`pyproject.toml`](pyproject.toml): Configuración estándar PEP 621 (`hatchling`) con punto de entrada `tailcat = "pytailcat.cli:main"`.
+### Estructura de Archivos del Proyecto:
+- [`.gitmodules`](.gitmodules): Configuración del submódulo Git que enlaza `tailcat/` con `https://github.com/tailscale/tailcat`.
+- [`pyproject.toml`](pyproject.toml): Configuración estándar PEP 621 (`hatchling`) con punto de entrada de consola `tailcat = "pytailcat.cli:main"`.
 - [`src/pytailcat/__init__.py`](src/pytailcat/__init__.py):
   - `__version__ = "0.1.0"`.
-  - `get_bin_path()`: Localiza el binario ejecutable para el sistema y arquitectura actual.
+  - `get_bin_path()`: Localiza el binario ejecutable nativo para el sistema y arquitectura actual. Incluye verificación de cabeceras mágicas (`ELF`, `Mach-O`, `PE`) y auto-compilación al vuelo en desarrollo si Go está instalado.
   - `run(args, ...)`: Wrapper flexible sobre `subprocess.run()`.
   - `ServerProcess`: Gestor de ciclo de vida de un servidor tailcat en segundo plano. Lee automáticamente el token `tcom...` en JSON vía `--json`.
   - `HAS_NATIVE_CFFI = False` (preparado para la Fase 2).
-- [`src/pytailcat/cli.py`](src/pytailcat/cli.py): CLI que ejecuta `os.execv` en Linux/macOS o llamada directa en Windows.
+- [`src/pytailcat/cli.py`](src/pytailcat/cli.py): CLI que ejecuta `os.execv` en Linux/macOS o llamada directa en Windows con salvaguarda contra recursión infinita.
 - [`src/pytailcat/__main__.py`](src/pytailcat/__main__.py): Permite `python -m pytailcat`.
 - [`scripts/build_binaries.py`](scripts/build_binaries.py):
   - Modo `--local`: Compila para el host actual en `src/pytailcat/bin/tailcat` con `CGO_ENABLED=0`.
@@ -59,46 +56,92 @@ pip install pytailcat
     4. `pytailcat-0.1.0-py3-none-macosx_10_9_x86_64.whl` (Mac Intel)
     5. `pytailcat-0.1.0-py3-none-win_amd64.whl` (Windows x86_64)
     6. `pytailcat-0.1.0.tar.gz` (sdist)
-- [`tests/test_cli.py`](tests/test_cli.py): 5 pruebas con `pytest` (100% pasadas en 0.39s).
+- [`tests/test_cli.py`](tests/test_cli.py): 5 pruebas con `pytest` (100% pasadas).
 - [`.github/workflows/release.yml`](.github/workflows/release.yml): CI/CD con GitHub Actions para publicar en PyPI con Trusted Publishing (OIDC) al crear tags `v*`.
 - [`README.md`](README.md): Documentación completa con guía de CLI, API Python y arquitectura.
 - [`LICENSE`](LICENSE): BSD 3-Clause.
 
+### Corrección Crítica Realizada (Commit `2aeb9f4`):
+- **Problema detectado**: Al clonar en limpio o hacer `pip install -e .` sin compilar previamente el binario nativo, `shutil.which("tailcat")` encontraba el propio script wrapper `.venv/bin/tailcat`, provocando un bucle de recursión infinita en `os.execv` que dejaba el proceso congelado al 100% de CPU.
+- **Solución implementada**:
+  1. `_is_executable_binary(path)`: Valida la cabecera real (`\x7fELF`, `MZ`, `Mach-O`) para descartar scripts de Python.
+  2. Salvaguarda en `cli.py` para evitar que el script se invoque a sí mismo.
+  3. Auto-compilación de Go al vuelo si falta el binario local en modo desarrollo.
+
 ---
 
-## 4. Guía Rápida de Publicación en PyPI
+## 4. Guía para Clonar y Compilar en un Equipo Nuevo (`k1`)
 
-1. Tener cuenta y API Token en [pypi.org](https://pypi.org/account/).
-2. Desde la terminal en `/home/falcon/git/pytailcat`:
+Cuando abras el proyecto en el ordenador nuevo:
+
+### Paso 1: Clonar el repositorio con sus submódulos
+```bash
+git clone --recursive https://github.com/joseluisfalcon/pytailcat.git
+cd pytailcat
+
+# (Si ya lo habías clonado sin --recursive, inicializa el submódulo tailcat):
+git submodule update --init --recursive
+```
+
+### Paso 2: Crear el entorno virtual con `uv`
+```bash
+uv venv .venv
+source .venv/bin/activate
+
+# Crear acceso directo opcional 'activate':
+ln -s .venv/bin/activate activate
+```
+
+### Paso 3: Compilar el binario local e instalar en modo editable
+```bash
+# Compilar el binario nativo de Go para el sistema actual:
+uv run python scripts/build_binaries.py --local
+
+# Instalar pytailcat y herramientas de testing:
+uv pip install -e ".[dev]"
+```
+
+### Paso 4: Validar con la suite de pruebas
+```bash
+uv run pytest tests/ -v
+# (Deben pasar 5/5 tests)
+
+# Comprobar el CLI directamente:
+tailcat --help
+tailcat --readme
+```
+
+### Paso 5: Generar todos los *wheels* multiplataforma (Opcional)
+```bash
+uv run python scripts/build_binaries.py --all
+ls -lh dist/
+```
+
+---
+
+## 5. Guía de Publicación en PyPI
+
+1. Registrar cuenta y generar API Token en [pypi.org/account/](https://pypi.org/account/).
+2. Desde la terminal en la raíz del proyecto:
    ```bash
    uv publish --token pypi-TU_TOKEN_OFICIAL
    ```
-3. El paquete queda publicado en `https://pypi.org/project/pytailcat/`.
-
----
-
-## 5. Estrategia de Repositorio en GitHub
-
-- **Decisión**: Crear un repositorio **NUEVO e independiente** en GitHub (`pytailcat`), **NO un fork** de `tailscale/tailcat`, ya que pertenece al ecosistema Python.
-- **Gestión del código Go original**:
-  - Forma recomendada: como submódulo Git (`git submodule add https://github.com/tailscale/tailcat tailcat`). El workflow de GitHub Actions ya tiene `submodules: recursive`.
-  - Forma alternativa: monorepo integrado borrando `tailcat/.git`.
-- **Subida al remoto sin mover carpetas**:
-  ```bash
-  git remote add origin git@github.com:TU_USUARIO/pytailcat.git
-  git branch -M main
-  git add .
-  git commit -m "feat: initial release of pytailcat"
-  git push -u origin main
-  ```
+3. El paquete queda publicado y disponible mundialmente en `https://pypi.org/project/pytailcat/`.
+4. A partir de ese momento, cualquier usuario puede instalarlo con:
+   ```bash
+   pip install pytailcat
+   ```
 
 ---
 
 ## 6. Hoja de Ruta para la Fase 2 (Opción A: Bindings CFFI)
 
-Cuando se desee dar el siguiente paso para soportar `socket` / `asyncio` directos en memoria:
-1. Crear en `tailcat/` un archivo `c_api.go` con directivas `//export`.
-2. Compilar con `go build -buildmode=c-shared -o libtailcat.so`.
-3. Crear en `src/pytailcat/native.py` un binding con `cffi`.
-4. Conectar los canales de red de Go a descriptores de socket o pipes Unix accesibles por `socket.fromfd()` o `asyncio.open_connection()`.
+Cuando se desee continuar hacia la integración de llamadas en memoria sin subprocesos:
+1. Crear en `tailcat/` el archivo `c_api.go` exportando funciones con `//export`:
+   - `TailcatStartServer`
+   - `TailcatDial`
+   - `TailcatClose`
+2. Compilar como librería compartida: `go build -buildmode=c-shared -o libtailcat.so`.
+3. Implementar en `src/pytailcat/native.py` los bindings con `cffi`.
+4. Conectar los canales de red a sockets de Python (`socket.fromfd()` o `asyncio.open_connection()`).
 5. Activar `HAS_NATIVE_CFFI = True`.
