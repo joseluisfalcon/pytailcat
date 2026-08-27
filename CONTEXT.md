@@ -58,7 +58,8 @@ pip install pytailcat
     6. `pytailcat-0.1.0.tar.gz` (sdist)
 - [`tests/test_cli.py`](tests/test_cli.py): 5 pruebas con `pytest` (100% pasadas).
 - [`.github/workflows/release.yml`](.github/workflows/release.yml): CI/CD con GitHub Actions para publicar en PyPI con Trusted Publishing (OIDC) al crear tags `v*`.
-- [`README.md`](README.md): Documentación completa con guía de CLI, API Python y arquitectura.
+- [`README.md`](README.md): Documentación principal en inglés (versión por defecto para GitHub y PyPI).
+- [`README.es.md`](README.es.md): Versión completa en español. Ambos archivos mantienen enlaces de navegación mutuos en la cabecera y deben actualizarse de forma sincronizada.
 - [`LICENSE`](LICENSE): BSD 3-Clause.
 
 ### Corrección Crítica Realizada (Commit `2aeb9f4`):

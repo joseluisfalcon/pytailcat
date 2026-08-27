@@ -1,4 +1,8 @@
 <p align="center">
+  <b>English</b> · <a href="README.es.md">Español</a>
+</p>
+
+<p align="center">
   <img src="https://raw.githubusercontent.com/joseluisfalcon/pytailcat/main/assets/tailcat.png" alt="Tailcat" width="140" height="165">
 </p>
 
@@ -16,158 +20,158 @@
 
 # pytailcat
 
-**`pytailcat`** is the Python distribution and library for [**Tailcat**](https://github.com/tailscale/tailcat), an open-source peer-to-peer network pipe built on Tailscale's data plane (`magicsock`) providing end-to-end WireGuard® encryption and NAT traversal **without requiring a Tailscale account, root permissions, or a coordination server**.
+**`pytailcat`** is the Python distribution and library for [**Tailcat**](https://github.com/tailscale/tailcat), an open-source peer-to-peer network pipe built on Tailscale's data plane (`magicsock`) providing end-to-end WireGuard® encryption and automatic NAT traversal **without requiring a Tailscale account, root permissions, or a coordination server**.
 
 When installed via `pip` or `uv`, `pytailcat` bundles native, precompiled standalone binaries for your exact operating system and CPU architecture, making the `tailcat` command immediately accessible in your terminal alongside a Python management API.
 
 ---
 
-## Características Principales
+## Key Features
 
-- 🚀 **Instalación en 1 segundo**: No requiere tener Go ni compiladores de C instalados.
-- 🔒 **Cifrado WireGuard® de extremo a extremo**: Túneles punto a punto directos mediante Noise IK.
-- 🌐 **Traspaso de NAT automático (`magicsock`)**: Salta firewalls y NATs simétricos mediante STUN y relés DERP públicos o privados; se actualiza a conexión UDP directa automáticamente cuando es posible.
-- 🛡️ **Sin permisos de Administrador (`root`)**: Utiliza una pila de red TCP/IP completa en espacio de usuario (Google gVisor), sin alterar tablas de rutas ni crear interfaces `tun0` en el kernel.
-- 📦 **Multiplataforma**: *Wheels* binarios oficiales para Linux (x86_64 y ARM64), macOS (Intel y Apple Silicon M1/M2/M3/M4) y Windows (x86_64).
+- 🚀 **1-Second Installation**: No Go toolchain or C compilers required.
+- 🔒 **End-to-End WireGuard® Encryption**: Direct peer-to-peer tunnels authenticated with Noise IK.
+- 🌐 **Automatic NAT Traversal (`magicsock`)**: Traverses firewalls and symmetric NATs via STUN and public or private DERP relays; automatically upgrades to a direct UDP connection when possible.
+- 🛡️ **Zero Root Permissions Required**: Powered by Google gVisor's userspace TCP/IP stack, avoiding any routing table modifications or kernel `tun0` virtual network interfaces.
+- 📦 **Cross-Platform**: Official binary wheels for Linux (x86_64 & ARM64), macOS (Intel & Apple Silicon M1-M4), and Windows (x86_64).
 
 ---
 
-## Instalación
+## Installation
 
-Con **`pip`**:
+Using **`pip`**:
 ```bash
 pip install pytailcat
 ```
 
-Con **`uv`**:
+Using **`uv`**:
 ```bash
 uv add pytailcat
 ```
 
 ---
 
-## Uso desde la Terminal (CLI)
+## Terminal Usage (CLI)
 
-Al instalar `pytailcat`, el comando `tailcat` queda disponible directamente en tu terminal:
+Once installed, the `tailcat` command is available directly in your terminal:
 
-### 1. Tubería simple de stdin / stdout entre dos máquinas
-En la máquina **servidor**:
+### 1. Simple stdin / stdout pipe between two machines
+On the **server** machine:
 ```bash
 $ tailcat
 # Selected bootstrap relay region 302, San Francisco
 # 🐈 Server listening with new address: tcomFwWCCcjS5nKNqAod034nWoJZW0LZqDhhC8U_dKdnDRYQ8uNGFpGQEu
 ```
 
-En la máquina **cliente**:
+On the **client** machine:
 ```bash
-$ echo "Hola a través de WireGuard!" | tailcat tcomFwWCCcjS5nKNqAod034nWoJZW0LZqDhhC8U_dKdnDRYQ8uNGFpGQEu
+$ echo "Hello through WireGuard!" | tailcat tcomFwWCCcjS5nKNqAod034nWoJZW0LZqDhhC8U_dKdnDRYQ8uNGFpGQEu
 ```
-¡El texto aparecerá de inmediato en la terminal del servidor!
+The text will instantly appear in the server terminal!
 
-### 2. Exponer un puerto local a través del túnel
-Servidor:
+### 2. Expose a local port through the tunnel
+Server:
 ```bash
 tailcat --serve=8080
 ```
-Cliente:
+Client:
 ```bash
 tailcat tcXXXXXXXXX 8080
 ```
 
-### 3. Servidor SSH sin contraseña
+### 3. Passwordless SSH Server
 ```bash
 tailcat --serve=no-auth-ssh
 ```
-Cliente:
+Client:
 ```bash
 tailcat ssh tcXXXXXXXXX
 ```
 
-### 4. Modo Proxy SOCKS5
-Enruta el tráfico de cualquier comando a través del túnel seguro:
+### 4. SOCKS5 Proxy Mode
+Route any command's traffic through the secure tunnel:
 ```bash
 tailcat socks <token> curl http://server.tailcat:8080/
 ```
 
-### 5. Probar conectividad y actualizar a ruta UDP directa
+### 5. Test connectivity and upgrade to direct UDP
 ```bash
 tailcat ping --until-direct <token>
 ```
 
 ---
 
-## Uso desde Python (`import pytailcat`)
+## Python API Usage (`import pytailcat`)
 
-Además del comando CLI, `pytailcat` incluye clases y utilidades para controlar Tailcat desde tus propios scripts de Python:
+In addition to the CLI, `pytailcat` includes Python classes and utilities to manage Tailcat programmatically:
 
-### Iniciar un servidor en segundo plano
+### Start a background server
 ```python
 from pytailcat import ServerProcess
 
-# Iniciar servidor exponiendo el puerto local 8080
+# Start server exposing local port 8080
 with ServerProcess(serve="8080") as server:
-    print(f"Servidor listo! Token de conexión: {server.token}")
-    # El servidor se mantendrá activo dentro del bloque 'with'
-    input("Presiona Enter para detener el servidor...")
+    print(f"Server ready! Connection token: {server.token}")
+    # The server runs for the duration of the 'with' block
+    input("Press Enter to stop the server...")
 
-print("Servidor detenido.")
+print("Server stopped.")
 ```
 
-### Ejecutar comandos de Tailcat mediante la API
+### Run Tailcat commands via API
 ```python
 import pytailcat
 
-# Ejecutar el comando tailcat y capturar su salida
+# Execute tailcat command and capture its output
 res = pytailcat.run(["parse", "tcomFwWCCcjS5n..."], capture_output=True)
-print("Información del token:")
+print("Token information:")
 print(res.stdout)
 ```
 
 ---
 
-## Arquitectura de Distribución (Wheels de PyPI)
+## Distribution Architecture (PyPI Wheels)
 
-`pytailcat` resuelve la complejidad de empaquetar Go en Python mediante *Platform Wheels* (`.whl`) precompilados conformes a PEP 427:
+`pytailcat` solves the complexity of packaging Go code for Python by distributing precompiled PEP 427 *Platform Wheels* (`.whl`):
 
-| Plataforma | Arquitectura | Wheel Tag | Binario incluido |
+| Platform | Architecture | Wheel Tag | Bundled Binary |
 | :--- | :--- | :--- | :--- |
-| **Linux** | x86_64 (Intel/AMD) | `manylinux_2_17_x86_64` | `tailcat` (estático) |
-| **Linux** | aarch64 (ARM 64-bit / RPi) | `manylinux_2_17_aarch64` | `tailcat` (estático) |
+| **Linux** | x86_64 (Intel/AMD) | `manylinux_2_17_x86_64` | `tailcat` (static) |
+| **Linux** | aarch64 (ARM 64-bit / RPi) | `manylinux_2_17_aarch64` | `tailcat` (static) |
 | **macOS** | arm64 (Apple Silicon M1-M4)| `macosx_11_0_arm64` | `tailcat` |
 | **macOS** | x86_64 (Intel) | `macosx_10_9_x86_64` | `tailcat` |
 | **Windows** | x86_64 (64-bit) | `win_amd64` | `tailcat.exe` |
 
-Cuando un usuario final hace `pip install pytailcat`, el gestor de paquetes de Python descarga exclusivamente el archivo correspondiente a su máquina y lo instala en milisegundos.
+When an end user installs `pytailcat`, Python package managers download only the wheel matching their exact system, installing in milliseconds without compilation.
 
 ---
 
-## Desarrollo Local y Compilación
+## Local Development and Building
 
-Si deseas colaborar o compilar el proyecto tú mismo utilizando **`uv`**:
+To contribute or build the project locally using **`uv`**:
 
-### 1. Clonar y crear entorno virtual
+### 1. Clone repository with submodules and set up virtual environment
 ```bash
-git clone https://github.com/falcon/pytailcat.git
+git clone --recursive https://github.com/joseluisfalcon/pytailcat.git
 cd pytailcat
 uv venv .venv
 source .venv/bin/activate
 ```
 
-### 2. Compilar binario local e instalar en modo editable
+### 2. Build local binary and install in editable mode
 ```bash
-# Compila el binario local para tu host
+# Build the native binary for your current host
 uv run python scripts/build_binaries.py --local
 
-# Instala pytailcat y herramientas de test
+# Install pytailcat and test tools
 uv pip install -e ".[dev]"
 ```
 
-### 3. Ejecutar suite de pruebas
+### 3. Run test suite
 ```bash
 uv run pytest tests/ -v
 ```
 
-### 4. Compilar todos los wheels multiplataforma
+### 4. Build all cross-platform wheels
 ```bash
 uv run python scripts/build_binaries.py --all
 ls -lh dist/
@@ -175,19 +179,19 @@ ls -lh dist/
 
 ---
 
-## Hoja de Ruta (Roadmap)
+## Roadmap
 
-- [x] **Fase 1 (Completada - Opción B)**: 
-  - Empaquetado multiplataforma en *wheels* de PyPI.
-  - Comando CLI `tailcat` transparente con soporte para todas las opciones originales.
-  - Helper `ServerProcess` y función `run()` para Python.
-  - CI/CD automatizado en GitHub Actions para publicación en PyPI.
-- [ ] **Fase 2 (Próxima - Opción A)**:
-  - Wrapper en Go C-Shared (`libtailcat.so` / `.dll`).
-  - Bindings en memoria con `cffi` para interactuar con streams TCP de Python (`socket` y `asyncio`) directamente en memoria sin subprocesos.
+- [x] **Phase 1 (Completed - Option B)**: 
+  - Cross-platform packaging via PyPI binary wheels.
+  - Transparent `tailcat` CLI wrapper supporting all upstream arguments.
+  - Python `ServerProcess` helper and `run()` wrapper.
+  - Automated CI/CD with GitHub Actions for PyPI publishing.
+- [ ] **Phase 2 (Upcoming - Option A)**:
+  - Go C-Shared library (`libtailcat.so` / `.dll`).
+  - In-memory bindings via `cffi` to interface directly with Python TCP streams (`socket` and `asyncio`) without subprocesses.
 
 ---
 
-## Licencia
+## License
 
-Este proyecto está bajo la licencia **BSD 3-Clause License**, idéntica a la licencia original de Tailscale / Tailcat. Consulta el archivo [LICENSE](LICENSE) para más detalles.
+This project is licensed under the **BSD 3-Clause License**, matching the upstream Tailscale / Tailcat license. See [LICENSE](LICENSE) for details.
