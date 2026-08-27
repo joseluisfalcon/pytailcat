@@ -68,6 +68,23 @@ def _is_executable_binary(path: Path) -> bool:
     return False
 
 
+def _is_python_launcher(path: Path) -> bool:
+    """Check if the path points to a Python console script launcher (in Scripts/ or bin/)."""
+    try:
+        resolved = path.resolve()
+        prefixes = [
+            Path(p).resolve()
+            for p in (sys.prefix, sys.base_prefix, sys.exec_prefix)
+            if p
+        ]
+        for prefix in prefixes:
+            if prefix in resolved.parents and resolved.parent.name.lower() in ("scripts", "bin"):
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def get_bin_path() -> str:
     """Return the absolute path to the bundled tailcat binary.
 
@@ -88,27 +105,31 @@ def get_bin_path() -> str:
     if _is_executable_binary(dev_bin):
         return str(dev_bin)
 
-    # 3. Check in system PATH (excluding any Python script wrappers with the same name)
+    # 3. Check in system PATH (excluding any Python environment launcher stubs)
     found = shutil.which(bin_name)
-    if found and _is_executable_binary(Path(found)):
-        return found
+    if found:
+        found_path = Path(found).resolve()
+        if not _is_python_launcher(found_path) and _is_executable_binary(found_path):
+            return str(found_path)
 
     # 4. If in development mode and Go is installed, auto-compile local binary
     repo_root = Path(__file__).resolve().parents[2]
     go_cmd_dir = repo_root / "tailcat" / "cmd" / "tailcat"
     if not go_cmd_dir.is_dir() and (repo_root / ".git").is_dir() and shutil.which("git"):
+        sys.stderr.write("Initializing tailcat git submodule...\n")
+        sys.stderr.flush()
         try:
             subprocess.run(
                 ["git", "submodule", "update", "--init", "--recursive"],
                 cwd=repo_root,
-                capture_output=True,
                 check=False,
             )
         except Exception:
             pass
 
     if go_cmd_dir.is_dir() and shutil.which("go"):
-        sys.stderr.write("Compiling local tailcat binary for development...\n")
+        sys.stderr.write("Compiling local tailcat binary for development (first run downloads modules and compiles ~500 packages, takes ~1-2 min)...\n")
+        sys.stderr.flush()
         pkg_bin.parent.mkdir(parents=True, exist_ok=True)
         env = os.environ.copy()
         env["CGO_ENABLED"] = "0"
@@ -116,8 +137,6 @@ def get_bin_path() -> str:
             ["go", "build", "-ldflags=-s -w", "-o", str(pkg_bin), "./cmd/tailcat"],
             cwd=repo_root / "tailcat",
             env=env,
-            capture_output=True,
-            text=True,
         )
         if res.returncode == 0 and _is_executable_binary(pkg_bin):
             return str(pkg_bin)

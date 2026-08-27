@@ -69,6 +69,10 @@ pip install pytailcat
 2. **Versión 0.1.1 (Permisos de ejecución al instalar desde wheels de pip)**:
    - Al desempaquetar wheels, `pip` suele aplicar la máscara de permisos del sistema (`0664`), eliminando el bit de ejecución (`+x`) del archivo `bin/tailcat`. `os.access(..., os.X_OK)` fallaba con "binary not found".
    - Solución: `_is_executable_binary` detecta la cabecera ELF/Mach-O y restaura automáticamente el bit `+x` (`chmod +x`) de forma transparente en tiempo de ejecución. Además se añadió `create_system = 3` (Unix) en el generador de zipfiles y soporte estándar PEP 517 para `PKG-INFO` en el sdist.
+3. **Recursión infinita en Windows (`.venv/Scripts/tailcat.exe`)**:
+   - En Windows, `uv` y `pip` generan los entry points de consola como ejecutables Win32 compilados (`.venv/Scripts/tailcat.exe` con cabecera `MZ`).
+   - `shutil.which("tailcat.exe")` encontraba ese lanzador de Python en el PATH, y como tenía cabecera `MZ`, `_is_executable_binary` lo consideraba un binario nativo válido y lo ejecutaba, provocando un bucle de subprocesos infinito.
+   - Solución: función `_is_python_launcher` que descarta cualquier ejecutable situado en carpetas `Scripts` o `bin` dentro de `sys.prefix`, y salvaguarda reforzada en `cli.py`.
 
 ---
 

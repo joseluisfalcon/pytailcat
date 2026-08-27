@@ -29,10 +29,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stderr.write(f"Error: {err}\n")
         return 1
 
-    # Safety guard: ensure bin_path is not this script itself
-    if sys.argv and Path(sys.argv[0]).resolve() == Path(bin_path).resolve():
+    # Safety guard: ensure bin_path is not this script itself or a Python launcher
+    resolved_bin = Path(bin_path).resolve()
+    is_recursive = False
+    if sys.argv and Path(sys.argv[0]).resolve() == resolved_bin:
+        is_recursive = True
+    else:
+        for prefix in (sys.prefix, sys.base_prefix, sys.exec_prefix):
+            if prefix and Path(prefix).resolve() in resolved_bin.parents and resolved_bin.parent.name.lower() in ("scripts", "bin"):
+                is_recursive = True
+                break
+
+    if is_recursive:
         sys.stderr.write(
-            f"Error: Recursive execution detected. '{bin_path}' is the Python entrypoint script, not the native binary.\n"
+            f"Error: Recursive execution detected. '{bin_path}' is the Python entrypoint launcher, not the native binary.\n"
             "Run 'python scripts/build_binaries.py --local' to build the binary.\n"
         )
         return 1
