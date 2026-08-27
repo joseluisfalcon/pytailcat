@@ -102,7 +102,26 @@ def get_host_target() -> PlatformTarget:
     raise RuntimeError(f"Unsupported host platform: {system} ({machine})")
 
 
+def ensure_submodule_initialized() -> None:
+    """Ensure the tailcat git submodule is initialized and contains go.mod."""
+    go_mod = TAILCAT_GO_DIR / "go.mod"
+    if not go_mod.is_file():
+        print("tailcat submodule not found or not initialized. Attempting to initialize...")
+        if shutil.which("git"):
+            subprocess.run(
+                ["git", "submodule", "update", "--init", "--recursive"],
+                cwd=ROOT_DIR,
+                check=False,
+            )
+        if not go_mod.is_file():
+            raise RuntimeError(
+                f"Missing {go_mod}. Please ensure the submodule is initialized:\n"
+                "  git submodule update --init --recursive"
+            )
+
+
 def build_go_binary(target: PlatformTarget, dest_path: Path) -> None:
+    ensure_submodule_initialized()
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env["CGO_ENABLED"] = "0"

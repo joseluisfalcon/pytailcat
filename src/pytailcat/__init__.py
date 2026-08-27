@@ -83,6 +83,17 @@ def get_bin_path() -> str:
     # 4. If in development mode and Go is installed, auto-compile local binary
     repo_root = Path(__file__).resolve().parents[2]
     go_cmd_dir = repo_root / "tailcat" / "cmd" / "tailcat"
+    if not go_cmd_dir.is_dir() and (repo_root / ".git").is_dir() and shutil.which("git"):
+        try:
+            subprocess.run(
+                ["git", "submodule", "update", "--init", "--recursive"],
+                cwd=repo_root,
+                capture_output=True,
+                check=False,
+            )
+        except Exception:
+            pass
+
     if go_cmd_dir.is_dir() and shutil.which("go"):
         sys.stderr.write("Compiling local tailcat binary for development...\n")
         pkg_bin.parent.mkdir(parents=True, exist_ok=True)
