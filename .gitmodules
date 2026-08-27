@@ -1,0 +1,3 @@
+[submodule "tailcat"]
+	path = tailcat
+	url = https://github.com/tailscale/tailcat
