@@ -29,16 +29,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stderr.write(f"Error: {err}\n")
         return 1
 
-    # Safety guard: ensure bin_path is not this script itself or a Python launcher
+    # Safety guard: ensure bin_path is not this script itself or a Python launcher stub
     resolved_bin = Path(bin_path).resolve()
     is_recursive = False
     if sys.argv and Path(sys.argv[0]).resolve() == resolved_bin:
         is_recursive = True
-    else:
+    elif not any(p.name.lower() == "site-packages" for p in resolved_bin.parents):
         for prefix in (sys.prefix, sys.base_prefix, sys.exec_prefix):
-            if prefix and Path(prefix).resolve() in resolved_bin.parents and resolved_bin.parent.name.lower() in ("scripts", "bin"):
-                is_recursive = True
-                break
+            if prefix:
+                prefix_p = Path(prefix).resolve()
+                if resolved_bin.parent in (prefix_p / "Scripts", prefix_p / "bin", prefix_p):
+                    is_recursive = True
+                    break
 
     if is_recursive:
         sys.stderr.write(

@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import IO, Any, List, Optional, Sequence, Union
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 __all__ = [
     "__version__",
     "get_bin_path",
@@ -72,13 +72,16 @@ def _is_python_launcher(path: Path) -> bool:
     """Check if the path points to a Python console script launcher (in Scripts/ or bin/)."""
     try:
         resolved = path.resolve()
+        # If it's inside site-packages, it's a bundled package file, NOT a launcher!
+        if any(p.name.lower() == "site-packages" for p in resolved.parents):
+            return False
         prefixes = [
             Path(p).resolve()
             for p in (sys.prefix, sys.base_prefix, sys.exec_prefix)
             if p
         ]
         for prefix in prefixes:
-            if prefix in resolved.parents and resolved.parent.name.lower() in ("scripts", "bin"):
+            if resolved.parent in (prefix / "Scripts", prefix / "bin", prefix):
                 return True
     except Exception:
         pass

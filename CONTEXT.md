@@ -73,6 +73,9 @@ pip install pytailcat
    - En Windows, `uv` y `pip` generan los entry points de consola como ejecutables Win32 compilados (`.venv/Scripts/tailcat.exe` con cabecera `MZ`).
    - `shutil.which("tailcat.exe")` encontraba ese lanzador de Python en el PATH, y como tenía cabecera `MZ`, `_is_executable_binary` lo consideraba un binario nativo válido y lo ejecutaba, provocando un bucle de subprocesos infinito.
    - Solución: función `_is_python_launcher` que descarta cualquier ejecutable situado en carpetas `Scripts` o `bin` dentro de `sys.prefix`, y salvaguarda reforzada en `cli.py`.
+4. **Versión 0.1.2 (Falso positivo en salvaguarda al instalar desde wheel)**:
+   - Al instalar el wheel en Windows, el binario nativo queda en `.venv/Lib/site-packages/pytailcat/bin/tailcat.exe`. La salvaguarda de recursión comprobaba si la carpeta padre se llamaba `bin`, bloqueando por error el propio binario empaquetado legítimo.
+   - Solución: comprobar explícitamente si la ruta está dentro de `site-packages`. Si está en `site-packages`, nunca es un lanzador y se ejecuta con normalidad.
 
 ---
 
