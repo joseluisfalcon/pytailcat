@@ -68,7 +68,26 @@ $ echo "Hola a través de WireGuard!" | tailcat tcomFwWCCcjS5nKNqAod034nWoJZW0LZ
 ```
 ¡El texto aparecerá de inmediato en la terminal del servidor!
 
-### 2. Exponer un puerto local a través del túnel
+### 2. Transferir archivos con progreso en tiempo real (usando `dd`)
+Puedes transferir archivos completos entre dos máquinas y monitorear la velocidad y progreso en tiempo real encadenando `dd status=progress`.
+
+> **Importante**: Ejecuta siempre primero el comando en el **receptor** (`tailcat | dd of=...`) para que Tailcat inicie la escucha y genere el token de conexión necesario. Después, usa ese token en la máquina **emisora**.
+
+**Paso 1: En la máquina receptora (inicia el servidor y espera los datos):**
+```bash
+tailcat | dd of=archivo_recibido.iso status=progress bs=1M
+# Selected bootstrap relay region 303, Frankfurt
+# 🐈 Server listening with new address: tcomFwWCCcjS5nKNqAod034n...
+```
+*(Tailcat muestra el token de conexión por stderr para que puedas copiarlo, mientras redirige los datos entrantes de stdout directamente a `dd`)*.
+
+**Paso 2: En la máquina emisora (se conecta usando el token y envía el archivo):**
+```bash
+dd if=mi_archivo.iso status=progress bs=1M | tailcat tcomFwWCCcjS5nKNqAod034n...
+```
+Ambas terminales mostrarán estadísticas de transferencia en vivo (bytes transferidos, tiempo transcurrido y velocidad en MB/s).
+
+### 3. Exponer un puerto local a través del túnel
 Servidor:
 ```bash
 tailcat --serve=8080
@@ -78,7 +97,7 @@ Cliente:
 tailcat tcXXXXXXXXX 8080
 ```
 
-### 3. Servidor SSH sin contraseña
+### 4. Servidor SSH sin contraseña
 ```bash
 tailcat --serve=no-auth-ssh
 ```
@@ -87,13 +106,13 @@ Cliente:
 tailcat ssh tcXXXXXXXXX
 ```
 
-### 4. Modo Proxy SOCKS5
+### 5. Modo Proxy SOCKS5
 Enruta el tráfico de cualquier comando a través del túnel seguro:
 ```bash
 tailcat socks <token> curl http://server.tailcat:8080/
 ```
 
-### 5. Probar conectividad y actualizar a ruta UDP directa
+### 6. Probar conectividad y actualizar a ruta UDP directa
 ```bash
 tailcat ping --until-direct <token>
 ```

@@ -68,7 +68,26 @@ $ echo "Hello through WireGuard!" | tailcat tcomFwWCCcjS5nKNqAod034nWoJZW0LZqDhh
 ```
 The text will instantly appear in the server terminal!
 
-### 2. Expose a local port through the tunnel
+### 2. Transfer files with real-time progress (using `dd`)
+You can stream files between machines and monitor transfer speed and progress in real time using `dd status=progress`.
+
+> **Important**: Always execute the **receiver** command first (`tailcat | dd of=...`) so that Tailcat starts listening and prints the connection token. Then, use that token on the **sender** machine.
+
+**Step 1: On the receiver machine (starts server and waits for incoming data):**
+```bash
+tailcat | dd of=received_file.iso status=progress bs=1M
+# Selected bootstrap relay region 303, Frankfurt
+# 🐈 Server listening with new address: tcomFwWCCcjS5nKNqAod034n...
+```
+*(Tailcat outputs its listening address to stderr so you can copy the token, while piping incoming file data from stdout directly into `dd`)*.
+
+**Step 2: On the sender machine (connects using the token and streams the file):**
+```bash
+dd if=my_file.iso status=progress bs=1M | tailcat tcomFwWCCcjS5nKNqAod034n...
+```
+Both terminals will display live transfer statistics (bytes copied, elapsed time, and transfer speed in MB/s).
+
+### 3. Expose a local port through the tunnel
 Server:
 ```bash
 tailcat --serve=8080
@@ -78,7 +97,7 @@ Client:
 tailcat tcXXXXXXXXX 8080
 ```
 
-### 3. Passwordless SSH Server
+### 4. Passwordless SSH Server
 ```bash
 tailcat --serve=no-auth-ssh
 ```
@@ -87,13 +106,13 @@ Client:
 tailcat ssh tcXXXXXXXXX
 ```
 
-### 4. SOCKS5 Proxy Mode
+### 5. SOCKS5 Proxy Mode
 Route any command's traffic through the secure tunnel:
 ```bash
 tailcat socks <token> curl http://server.tailcat:8080/
 ```
 
-### 5. Test connectivity and upgrade to direct UDP
+### 6. Test connectivity and upgrade to direct UDP
 ```bash
 tailcat ping --until-direct <token>
 ```
