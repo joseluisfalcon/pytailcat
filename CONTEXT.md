@@ -62,12 +62,13 @@ pip install pytailcat
 - [`README.es.md`](README.es.md): Versión completa en español. Ambos archivos mantienen enlaces de navegación mutuos en la cabecera y deben actualizarse de forma sincronizada.
 - [`LICENSE`](LICENSE): BSD 3-Clause.
 
-### Corrección Crítica Realizada (Commit `2aeb9f4`):
-- **Problema detectado**: Al clonar en limpio o hacer `pip install -e .` sin compilar previamente el binario nativo, `shutil.which("tailcat")` encontraba el propio script wrapper `.venv/bin/tailcat`, provocando un bucle de recursión infinita en `os.execv` que dejaba el proceso congelado al 100% de CPU.
-- **Solución implementada**:
-  1. `_is_executable_binary(path)`: Valida la cabecera real (`\x7fELF`, `MZ`, `Mach-O`) para descartar scripts de Python.
-  2. Salvaguarda en `cli.py` para evitar que el script se invoque a sí mismo.
-  3. Auto-compilación de Go al vuelo si falta el binario local en modo desarrollo.
+### Correcciones Críticas Realizadas:
+1. **Commit `2aeb9f4` (Recursión infinita)**:
+   - Al clonar en limpio o hacer `pip install -e .` sin compilar previamente el binario nativo, `shutil.which("tailcat")` encontraba el propio script wrapper `.venv/bin/tailcat`, provocando un bucle de recursión infinita en `os.execv`.
+   - Solución: validación de cabeceras mágicas reales (`\x7fELF`, `MZ`, `Mach-O`), salvaguarda en `cli.py` y auto-compilación local de Go.
+2. **Versión 0.1.1 (Permisos de ejecución al instalar desde wheels de pip)**:
+   - Al desempaquetar wheels, `pip` suele aplicar la máscara de permisos del sistema (`0664`), eliminando el bit de ejecución (`+x`) del archivo `bin/tailcat`. `os.access(..., os.X_OK)` fallaba con "binary not found".
+   - Solución: `_is_executable_binary` detecta la cabecera ELF/Mach-O y restaura automáticamente el bit `+x` (`chmod +x`) de forma transparente en tiempo de ejecución. Además se añadió `create_system = 3` (Unix) en el generador de zipfiles y soporte estándar PEP 517 para `PKG-INFO` en el sdist.
 
 ---
 

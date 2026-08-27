@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import IO, Any, List, Optional, Sequence, Union
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 __all__ = [
     "__version__",
     "get_bin_path",
@@ -31,25 +31,38 @@ HAS_NATIVE_CFFI: bool = False
 
 
 def _is_executable_binary(path: Path) -> bool:
-    """Check if the given path points to a compiled native machine binary."""
+    """Check if the given path points to a compiled native machine binary.
+    
+    If it is a valid binary on POSIX that was unpacked without execute bits,
+    this function ensures the executable permissions are set.
+    """
     if not path.is_file():
-        return False
-    if not os.access(path, os.X_OK if not sys.platform.startswith("win") else os.F_OK):
         return False
     try:
         with open(path, "rb") as f:
             header = f.read(4)
-            # Match ELF (\x7fELF), Windows PE (MZ), or Mach-O magic numbers
-            if header.startswith(b"\x7fELF") or header.startswith(b"MZ"):
-                return True
-            if header in (
+        is_binary = (
+            header.startswith(b"\x7fELF")
+            or header.startswith(b"MZ")
+            or header in (
                 b"\xfe\xed\xfa\xce",
                 b"\xfe\xed\xfa\xcf",
                 b"\xce\xfa\xed\xfe",
                 b"\xcf\xfa\xed\xfe",
                 b"\xca\xfe\xba\xbe",
-            ):
-                return True
+            )
+        )
+        if not is_binary:
+            return False
+
+        # Ensure executable permissions on POSIX systems (pip wheels often strip +x)
+        if not sys.platform.startswith("win") and not os.access(path, os.X_OK):
+            try:
+                path.chmod(path.stat().st_mode | 0o755)
+            except Exception:
+                pass
+
+        return os.access(path, os.X_OK if not sys.platform.startswith("win") else os.F_OK)
     except Exception:
         pass
     return False

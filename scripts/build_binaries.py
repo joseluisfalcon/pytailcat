@@ -28,7 +28,7 @@ SRC_PYTAILCAT = ROOT_DIR / "src" / "pytailcat"
 PKG_BIN_DIR = SRC_PYTAILCAT / "bin"
 DIST_DIR = ROOT_DIR / "dist"
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 
 class PlatformTarget(NamedTuple):
@@ -185,6 +185,7 @@ def generate_wheel(target: PlatformTarget, binary_path: Path, output_dir: Path) 
         bin_arcname = f"pytailcat/bin/{target.binary_name}"
         # Set executable permissions in zip external_attr (0o755 << 16)
         zinfo = zipfile.ZipInfo(bin_arcname)
+        zinfo.create_system = 3  # Unix system attributes
         zinfo.external_attr = 0o755 << 16 if target.goos != "windows" else 0o644 << 16
         zf.writestr(zinfo, bin_content)
         records.append(make_record_entry(bin_content, bin_arcname))
@@ -250,7 +251,36 @@ def build_sdist(output_dir: Path) -> Path:
     sdist_path = output_dir / sdist_name
     print(f"Building sdist -> {sdist_name}...")
 
+    # Prefer standard PEP 517 build tool (uv build or python -m build)
+    for cmd in (
+        ["uv", "build", "--sdist", "--out-dir", str(output_dir)],
+        [sys.executable, "-m", "build", "--sdist", "--out-dir", str(output_dir)],
+    ):
+        if shutil.which(cmd[0]):
+            res = subprocess.run(cmd, cwd=ROOT_DIR, capture_output=True, text=True)
+            if res.returncode == 0 and sdist_path.exists():
+                return sdist_path
+
+    # Fallback to manual tar with valid PKG-INFO
+    metadata = (
+        "Metadata-Version: 2.1\n"
+        "Name: pytailcat\n"
+        f"Version: {VERSION}\n"
+        "Summary: Peer-to-peer WireGuard tunnels with NAT traversal and zero coordination server\n"
+        "Author: pytailcat contributors\n"
+        "License: BSD-3-Clause\n"
+        "Requires-Python: >=3.8\n"
+        "Description-Content-Type: text/markdown\n"
+        "\n"
+        + ((ROOT_DIR / "README.md").read_text(encoding="utf-8") if (ROOT_DIR / "README.md").exists() else "")
+    ).encode("utf-8")
+
     with tarfile.open(sdist_path, "w:gz") as tar:
+        import io
+        pkg_info = tarfile.TarInfo(name=f"pytailcat-{VERSION}/PKG-INFO")
+        pkg_info.size = len(metadata)
+        tar.addfile(pkg_info, io.BytesIO(metadata))
+
         # Include Python source
         tar.add(SRC_PYTAILCAT, arcname=f"pytailcat-{VERSION}/src/pytailcat", filter=lambda ti: None if "bin/tailcat" in ti.name else ti)
         tar.add(ROOT_DIR / "pyproject.toml", arcname=f"pytailcat-{VERSION}/pyproject.toml")
@@ -259,7 +289,6 @@ def build_sdist(output_dir: Path) -> Path:
             tar.add(ROOT_DIR / "LICENSE", arcname=f"pytailcat-{VERSION}/LICENSE")
         if (ROOT_DIR / "scripts").exists():
             tar.add(ROOT_DIR / "scripts", arcname=f"pytailcat-{VERSION}/scripts")
-        # Include tailcat Go source for building
         tar.add(TAILCAT_GO_DIR, arcname=f"pytailcat-{VERSION}/tailcat", filter=lambda ti: None if ".git" in ti.name or ti.name.endswith("/tailcat") else ti)
 
     return sdist_path
