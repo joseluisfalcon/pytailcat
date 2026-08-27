@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from pathlib import Path
 from typing import List, Optional
 
 from pytailcat import get_bin_path
@@ -26,6 +27,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         bin_path = get_bin_path()
     except FileNotFoundError as err:
         sys.stderr.write(f"Error: {err}\n")
+        return 1
+
+    # Safety guard: ensure bin_path is not this script itself
+    if sys.argv and Path(sys.argv[0]).resolve() == Path(bin_path).resolve():
+        sys.stderr.write(
+            f"Error: Recursive execution detected. '{bin_path}' is the Python entrypoint script, not the native binary.\n"
+            "Run 'python scripts/build_binaries.py --local' to build the binary.\n"
+        )
         return 1
 
     # On POSIX systems, replace current process directly with tailcat

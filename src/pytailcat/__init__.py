@@ -30,6 +30,31 @@ __all__ = [
 HAS_NATIVE_CFFI: bool = False
 
 
+def _is_executable_binary(path: Path) -> bool:
+    """Check if the given path points to a compiled native machine binary."""
+    if not path.is_file():
+        return False
+    if not os.access(path, os.X_OK if not sys.platform.startswith("win") else os.F_OK):
+        return False
+    try:
+        with open(path, "rb") as f:
+            header = f.read(4)
+            # Match ELF (\x7fELF), Windows PE (MZ), or Mach-O magic numbers
+            if header.startswith(b"\x7fELF") or header.startswith(b"MZ"):
+                return True
+            if header in (
+                b"\xfe\xed\xfa\xce",
+                b"\xfe\xed\xfa\xcf",
+                b"\xce\xfa\xed\xfe",
+                b"\xcf\xfa\xed\xfe",
+                b"\xca\xfe\xba\xbe",
+            ):
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def get_bin_path() -> str:
     """Return the absolute path to the bundled tailcat binary.
 
@@ -42,24 +67,41 @@ def get_bin_path() -> str:
 
     # 1. Check in package bin directory
     pkg_bin = Path(__file__).resolve().parent / "bin" / bin_name
-    if pkg_bin.is_file() and os.access(pkg_bin, os.X_OK if not is_windows else os.F_OK):
+    if _is_executable_binary(pkg_bin):
         return str(pkg_bin)
 
-    # 2. Check in system/virtualenv PATH
+    # 2. Check in project build directory if running in development mode
+    dev_bin = Path(__file__).resolve().parents[2] / "tailcat" / bin_name
+    if _is_executable_binary(dev_bin):
+        return str(dev_bin)
+
+    # 3. Check in system PATH (excluding any Python script wrappers with the same name)
     found = shutil.which(bin_name)
-    if found:
+    if found and _is_executable_binary(Path(found)):
         return found
 
-    # 3. Check in project build directory if running in development mode
-    dev_bin = Path(__file__).resolve().parents[2] / "tailcat" / bin_name
-    if dev_bin.is_file() and os.access(dev_bin, os.X_OK if not is_windows else os.F_OK):
-        return str(dev_bin)
+    # 4. If in development mode and Go is installed, auto-compile local binary
+    repo_root = Path(__file__).resolve().parents[2]
+    go_cmd_dir = repo_root / "tailcat" / "cmd" / "tailcat"
+    if go_cmd_dir.is_dir() and shutil.which("go"):
+        sys.stderr.write("Compiling local tailcat binary for development...\n")
+        pkg_bin.parent.mkdir(parents=True, exist_ok=True)
+        env = os.environ.copy()
+        env["CGO_ENABLED"] = "0"
+        res = subprocess.run(
+            ["go", "build", "-ldflags=-s -w", "-o", str(pkg_bin), "./cmd/tailcat"],
+            cwd=repo_root / "tailcat",
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode == 0 and _is_executable_binary(pkg_bin):
+            return str(pkg_bin)
 
     system_desc = f"{platform.system()} ({platform.machine()})"
     raise FileNotFoundError(
         f"tailcat binary ({bin_name}) not found for platform {system_desc}. "
-        "Ensure pytailcat was built with the appropriate binary or run "
-        "'uv run python scripts/build_binaries.py --local' in development."
+        "Run 'python scripts/build_binaries.py --local' to build it, or install a precompiled wheel."
     )
 
 
