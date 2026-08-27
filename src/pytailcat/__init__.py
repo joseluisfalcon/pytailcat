@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import IO, Any, List, Optional, Sequence, Union
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 __all__ = [
     "__version__",
     "get_bin_path",

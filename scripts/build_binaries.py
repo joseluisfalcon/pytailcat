@@ -28,7 +28,7 @@ SRC_PYTAILCAT = ROOT_DIR / "src" / "pytailcat"
 PKG_BIN_DIR = SRC_PYTAILCAT / "bin"
 DIST_DIR = ROOT_DIR / "dist"
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 
 
 class PlatformTarget(NamedTuple):
