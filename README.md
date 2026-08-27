@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="tailcat/tailcat.png" alt="Tailcat" width="140" height="165">
+  <img src="https://raw.githubusercontent.com/joseluisfalcon/pytailcat/main/assets/tailcat.png" alt="Tailcat" width="140" height="165">
 </p>
 
 <p align="center">
