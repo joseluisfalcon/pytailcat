@@ -1,0 +1,171 @@
+.TH TAILCAT 1 "August 2026" "pytailcat" "User Commands"
+.SH NAME
+tailcat \- peer-to-peer encrypted network pipe using WireGuard and NAT traversal
+.SH SYNOPSIS
+.B tailcat
+[\fIOPTIONS\fR]
+.br
+.B tailcat
+[\fIOPTIONS\fR] \fIADDRBLOB\fR [\fIPORT\fR]
+.br
+.B tailcat
+.B ping
+[\fB\-\-until\-direct\fR] [\fB\-\-timeout\fR=\fIDURATION\fR] \fIADDRBLOB\fR
+.br
+.B tailcat
+.B ssh
+[\fB\-p\fR \fIPORT|IP:PORT\fR] [\fIUSER\fR@]\fIADDRBLOB\fR [\fICOMMAND\fR [\fIARGS...\fR]]
+.br
+.B tailcat
+.B socks
+[\fIADDRBLOB\fR] \fICOMMAND\fR [\fIARGS...\fR]
+.br
+.B tailcat
+.B parse
+\fIADDRBLOB\fR
+.br
+.B tailcat
+.B resolve
+\fIADDRBLOB\fR
+.br
+.B tailcat
+.B printpub
+.br
+.B tailcat
+.B genkey
+[\fB\-\-client\fR] [\fB\-\-key\fR=\fINAME\fR] [\fB\-\-force\fR] [\fB\-\-list\fR] [\fB\-\-delete\fR]
+.br
+.B tailcat
+\fB\-\-readme\fR
+.SH DESCRIPTION
+.B tailcat
+is an open-source peer-to-peer network pipe built on Tailscale's data plane (\fBmagicsock\fR).
+It provides end-to-end WireGuard® encryption and automatic NAT traversal (via STUN and public or private DERP relays)
+without requiring a Tailscale account, root permissions, or a centralized coordination server.
+.PP
+Tailcat utilizes Google gVisor's userspace TCP/IP stack (\fBNetstack\fR) to manage and forward network traffic
+entirely inside userspace, avoiding any routing table modifications or kernel TUN/TAP virtual network devices.
+.PP
+Each Tailcat server instance is identified by a self-contained connection address token (\fIADDRBLOB\fR),
+typically prefixed with \fItcom...\fR or \fItc...\fR, which encapsulates the server's WireGuard public key
+and relay rendezvous information.
+.SH OPTIONS
+.TP
+\fB\-\-serve\fR=\fISERVICE_OR_PORTS\fR
+Specifies what to serve. Can be a comma-separated list of port numbers (e.g. \fB80,443\fR), port ranges (e.g. \fB8000\-8999\fR),
+or special service names:
+.RS
+.TP
+.B all
+Accept and forward incoming connections on all ports to localhost.
+.TP
+.B exit\-node
+Act as a network exit node, allowing connected clients to reach the server's entire local network.
+.TP
+.B no\-auth\-ssh
+Run an embedded, passwordless SSH server on port 22 inside Tailcat. No host SSH daemon or root permissions required.
+.RE
+If omitted or empty, \fBtailcat\fR listens on port 0 and pipes incoming data directly to standard output.
+.TP
+\fB\-\-allow\fR=\fIKEYS\fR
+Comma-separated list of client WireGuard public keys authorized to connect to this server.
+Set to \fBnone\fR to reject all clients. If empty (default), all clients with the connection token are permitted.
+.TP
+\fB\-\-key\fR=\fIKEYSPEC\fR
+Specifies the WireGuard private key to use. Use \fBnew\fR for a fresh ephemeral key (default).
+Otherwise, specifies the name of a saved key (managed via \fBgenkey\fR) or the file path to a \fI*.private.json\fR key file.
+.TP
+\fB\-\-full\-address\fR
+In server mode, print a longer connection address token that embeds full DERP server metadata rather than a numeric region ID.
+This allows clients to connect faster without querying a DERP map first.
+.TP
+\fB\-\-derpmap\-url\fR=\fIURL\fR
+URL of the JSON DERP relay map used to resolve regions (default: \fIhttps://tailcat.dev/derpmap.json\fR).
+.TP
+\fB\-\-json\fR
+In server mode, output connection details as JSON (\fB{"listenAddr": ...}\fR) to standard output.
+.TP
+\fB\-\-verbose\fR
+Enable verbose debugging and diagnostic logs.
+.TP
+\fB\-\-readme\fR
+Print the full upstream documentation and usage examples, then exit.
+.SH SUBCOMMANDS
+.TP
+\fBtailcat ssh\fR [\fB\-p\fR \fIPORT|IP:PORT\fR] [\fIUSER\fR@]\fIADDRBLOB\fR [\fICOMMAND\fR [\fIARGS...\fR]]
+Connect to a Tailcat server running an SSH service (such as \fB\-\-serve=no\-auth\-ssh\fR or a forwarded SSH port).
+Executes system \fBssh\fR configured with a userspace \fBProxyCommand\fR.
+.TP
+\fBtailcat socks\fR [\fIADDRBLOB\fR] \fICOMMAND\fR [\fIARGS...\fR]
+Launch an ephemeral SOCKS5 proxy tunnel, set the \fBall_proxy\fR environment variable, and execute the given child command.
+.TP
+\fBtailcat ping\fR [\fB\-\-until\-direct\fR] [\fB\-\-timeout\fR=\fIDURATION\fR] \fIADDRBLOB\fR
+Ping the specified server through the tunnel. Reports whether round-trips traverse DERP relays or have upgraded to direct peer-to-peer UDP paths.
+.TP
+\fBtailcat parse\fR \fIADDRBLOB\fR
+Decode and print the internal CBOR fields of an address token as JSON.
+.TP
+\fBtailcat resolve\fR \fIADDRBLOB\fR
+Resolve a short regional address token into a fully-qualified, self-contained address token with embedded DERP node information.
+.TP
+\fBtailcat printpub\fR
+Display the public key of the client key that would be used for outbound connections.
+.TP
+\fBtailcat genkey\fR [\fB\-\-client\fR] [\fB\-\-key\fR=\fINAME\fR] [\fB\-\-force\fR] [\fB\-\-list\fR] [\fB\-\-delete\fR]
+Generate, list, or delete persistent cryptographic keys in the user's Tailcat configuration directory.
+.SH ENVIRONMENT
+.TP
+.B TAILCAT_ADDR_FILE
+In server mode, write the generated connection token to the specified file path or, if prefixed with \fBtcp:\fR, send it to that TCP address.
+.TP
+.B all_proxy
+Set automatically by \fBtailcat socks\fR for spawned child commands to route SOCKS5 traffic through the tunnel.
+.SH EXAMPLES
+.SS 1. Basic Stdin / Stdout Data Pipe
+Start the receiver server:
+.IP
+.B server$ tailcat
+.PP
+Connect and send data from the client:
+.IP
+.B client$ echo "Hello through WireGuard!" | tailcat tcomFwWCCc...
+.SS 2. Stream File Transfer with Real-Time Progress
+Start the receiver with \fBdd\fR (always execute receiver first):
+.IP
+.B receiver$ tailcat | dd of=backup.iso status=progress bs=1M
+.PP
+Upload from the sender using the printed token:
+.IP
+.B sender$ dd if=backup.iso status=progress bs=1M | tailcat tcomFwWCCc...
+.SS 3. Expose a Local Port
+Forward incoming tunnel traffic on port 8080 to localhost:8080:
+.IP
+.B server$ tailcat \-\-serve=8080
+.PP
+Connect from the client:
+.IP
+.B client$ tailcat tcXXXXXXXXX 8080
+.SS 4. Passwordless SSH Session
+Start the built-in SSH server:
+.IP
+.B server$ tailcat \-\-serve=no\-auth\-ssh
+.PP
+Connect interactively or run remote commands without passwords:
+.IP
+.B client$ tailcat ssh tcomFwWCCc...
+.br
+.B client$ tailcat ssh tcomFwWCCc... uname \-a
+.SS 5. Route Tools via SOCKS5 Proxy
+Run \fBcurl\fR or other tools through the encrypted tunnel:
+.IP
+.B client$ tailcat socks tcomFwWCCc... curl http://server.tailcat:8080/
+.SH SEE ALSO
+.BR ssh (1),
+.BR scp (1),
+.BR dd (1),
+.BR pv (1)
+.SH AUTHORS
+Tailcat was created by Tailscale Inc.
+Packaged and distributed for Python as \fBpytailcat\fR by Jose Luis Falcon and contributors.
+.SH LICENSE
+BSD-3-Clause.
