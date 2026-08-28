@@ -76,6 +76,10 @@ pip install pytailcat
 4. **Versión 0.1.2 (Falso positivo en salvaguarda al instalar desde wheel)**:
    - Al instalar el wheel en Windows, el binario nativo queda en `.venv/Lib/site-packages/pytailcat/bin/tailcat.exe`. La salvaguarda de recursión comprobaba si la carpeta padre se llamaba `bin`, bloqueando por error el propio binario empaquetado legítimo.
    - Solución: comprobar explícitamente si la ruta está dentro de `site-packages`. Si está en `site-packages`, nunca es un lanzador y se ejecuta con normalidad.
+5. **Versión 0.1.4 (Soporte de `tailcat ssh` en Windows)**:
+   - `tailcat/cmd/tailcat/ssh.go` utilizaba `syscall.Exec(sshExe, argv, os.Environ())` para reemplazar el proceso actual por `ssh`.
+   - En Windows, la llamada POSIX `exec()` no existe a nivel de kernel, y Go devuelve el error `failed to exec: not supported by windows`.
+   - Solución: en Windows (`runtime.GOOS == "windows"`), invocar `exec.Command` conectado a `os.Stdin/Stdout/Stderr`, ejecutarlo con `cmd.Run()` y propagar el código de salida exacto (`os.Exit(exitErr.ExitCode())`). Además, se normaliza la ruta del ejecutable en `ProxyCommand` usando `filepath.ToSlash(exe)` y comillas por si la ruta contiene espacios. Se añadió la función `apply_submodule_patches()` en `build_binaries.py` para asegurar que este parche se aplique siempre antes de compilar.
 
 ---
 

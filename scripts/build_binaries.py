@@ -28,7 +28,7 @@ SRC_PYTAILCAT = ROOT_DIR / "src" / "pytailcat"
 PKG_BIN_DIR = SRC_PYTAILCAT / "bin"
 DIST_DIR = ROOT_DIR / "dist"
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 
 
 class PlatformTarget(NamedTuple):
@@ -120,8 +120,45 @@ def ensure_submodule_initialized() -> None:
             )
 
 
+def apply_submodule_patches() -> None:
+    """Ensure Windows compatibility patches are applied to the tailcat Go source."""
+    ssh_go = TAILCAT_GO_DIR / "cmd" / "tailcat" / "ssh.go"
+    if ssh_go.is_file():
+        content = ssh_go.read_text(encoding="utf-8")
+        if 'if runtime.GOOS == "windows"' not in content:
+            old_str = '\terr = syscall.Exec(sshExe, argv, os.Environ())\n\tlog.Fatalf("failed to exec: %v", err)'
+            new_str = '''\tif runtime.GOOS == "windows" {
+\t\tcmd := exec.Command(argv[0], argv[1:]...)
+\t\tcmd.Stdin = os.Stdin
+\t\tcmd.Stdout = os.Stdout
+\t\tcmd.Stderr = os.Stderr
+\t\tif err := cmd.Run(); err != nil {
+\t\t\tif exitErr, ok := err.(*exec.ExitError); ok {
+\t\t\t\tos.Exit(exitErr.ExitCode())
+\t\t\t}
+\t\t\tlog.Fatalf("failed to run ssh: %v", err)
+\t\t}
+\t\treturn
+\t}
+
+\terr = syscall.Exec(sshExe, argv, os.Environ())
+\tlog.Fatalf("failed to exec: %v", err)'''
+            if old_str in content:
+                content = content.replace(old_str, new_str)
+            if '"path/filepath"' not in content:
+                content = content.replace('"os/exec"', '"os/exec"\n\t"path/filepath"\n\t"runtime"')
+            old_proxy = 'fmt.Sprintf("ProxyCommand=%s --key=%q %s %s", exe, *flagKey, connBlobStr, portOrIPPort)'
+            new_proxy = 'cleanExe := filepath.ToSlash(exe)\n\tproxyCmd := fmt.Sprintf("ProxyCommand=%s --key=%q %s %s", cleanExe, *flagKey, connBlobStr, portOrIPPort)\n\tif strings.Contains(cleanExe, " ") {\n\t\tproxyCmd = fmt.Sprintf("ProxyCommand=\\"%s\\" --key=%q %s %s", cleanExe, *flagKey, connBlobStr, portOrIPPort)\n\t}'
+            if old_proxy in content:
+                content = content.replace(old_proxy, new_proxy)
+                content = content.replace('"-o", fmt.Sprintf("ProxyCommand=', '"-o", proxyCmd,\n\t\t// "-o", fmt.Sprintf("ProxyCommand=')
+            ssh_go.write_text(content, encoding="utf-8")
+            print("  [PATCH] Applied Windows ssh.go compatibility patch.")
+
+
 def build_go_binary(target: PlatformTarget, dest_path: Path) -> None:
     ensure_submodule_initialized()
+    apply_submodule_patches()
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env["CGO_ENABLED"] = "0"
